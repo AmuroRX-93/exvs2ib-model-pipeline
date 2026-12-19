@@ -4,7 +4,7 @@ RULE: zero name-guessing of attach bones. What is shown, where, and in which pos
 the game's own clips in the MS's animation package:
   body clip     : 001hito_<ms>_<action>.nuanmx
   sub-model clip: <prefix>_<ms>_<sub_tag>_<action>.nuanmx
-The display pose is a selectable preset (POSE_PRESETS); default = "select" (选机构姿).
+The display pose is a selectable preset (POSE_PRESETS); default = "select" (unit-select stance).
 """
 from __future__ import annotations
 

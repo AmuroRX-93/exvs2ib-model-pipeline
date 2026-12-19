@@ -2,11 +2,9 @@
 
 A gated, reverse-engineered 3D Mobile Suit extraction, PBR material, pose, and assembly pipeline for **Mobile Suit Gundam: Extreme Vs. 2 Infinite Boost (EXVS2IB / `vsac29`)**.
 
-一套从零逆向、严格分阶段门禁校验的《机动战士高达 EXVS2 Infinite Boost》（`vsac29`）原生 3D 机体模型、PBR 材质、骨骼站姿与武装装配管线。
-
 ---
 
-## Features / 核心特性
+## Features
 
 Every stage (`S1`–`S6`) is strictly gated: downstream stages never run on unverified upstream output, and every fix is systemic (zero per-unit hardcoded hacks).
 
@@ -21,7 +19,7 @@ Every stage (`S1`–`S6`) is strictly gated: downstream stages never run on unve
 
 ---
 
-## Key Reverse-Engineering Notes / 关键格式逆向记录
+## Key Reverse-Engineering Notes
 
 - **`46XT` Texture Mip-Size Table**: A 64-byte `u32[16]` mip-size array sits immediately before the 112-byte `46XT` footer (`[off - 64 - dsz : off - 64]` when `dsz > 0`), eliminating the 16px/32px horizontal UV/AO/normal shift.
 - **`HSEM` (`MESH v1.8`) Mixed Index Buffers**: Per-submesh `DrawElementType` at object header `+0x4C` (`0 = uint16`, `1 = uint32`) prevents exploded triangles on high-vertex submeshes.
@@ -31,7 +29,7 @@ Every stage (`S1`–`S6`) is strictly gated: downstream stages never run on unve
 
 ---
 
-## Requirements / 依赖
+## Requirements
 
 - Python 3.10+
 - `numpy`
@@ -44,7 +42,7 @@ pip install -r requirements.txt
 
 ---
 
-## Usage / 使用方法
+## Usage
 
 Point `EXVS2_DATA_DIR` to your legally obtained, unpacked EXVS2IB root directory (containing `data/x64/dplcache_release/*.fhm2d`):
 
