@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+work/
+exvs2_work/
+*.fhm2d
+*.7z
+*.png
+*.bin
+*.exe
+.DS_Store

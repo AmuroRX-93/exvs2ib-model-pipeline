@@ -1,0 +1,3 @@
+numpy>=1.24
+Pillow>=10.0
+ssbh_data_py>=0.14
