@@ -56,12 +56,16 @@ def load_unit_table() -> Dict[int, UnitResources]:
         blob = container.unpack_fhm2(read_archive_member(VGT1_MEMBER))
         voff = blob.find(VGT1_MAGIC)
         if voff >= 0 and voff + 0x20 <= len(blob):
-            _magic, _u1, _sz, _u2, count, stride = struct.unpack_from("<6I", blob, voff)
-            if stride == 24 and count > 0:
+            _magic, _u1, sz, _u2, count, stride = struct.unpack_from("<6I", blob, voff)
+            # VGT1 payload (sz bytes) stores playable/base units (count=1004) followed
+            # seamlessly by 167 assist/extra unit records of the same 24-byte layout
+            # up to voff + sz ((sz - 0x28) // 24 = 1,171 total records).
+            full_count = max(count, (sz - 0x28) // stride) if stride == 24 and sz >= 0x28 else count
+            if stride == 24 and full_count > 0:
                 base = voff + 0x28
-                for i in range(count):
+                for i in range(full_count):
                     off = base + i * 24
-                    if off + 24 > len(blob):
+                    if off + 24 > min(len(blob), voff + sz):
                         break
                     rec = struct.unpack_from("<6I", blob, off)
                     if rec[0] != 0:

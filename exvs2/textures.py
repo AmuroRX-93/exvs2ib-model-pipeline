@@ -19,6 +19,7 @@ FORMATS = {
     0x4A5: ("bc3", True), 0x4A0: ("bc3", False),
     0x485: ("bc1", True), 0x480: ("bc1", False),
     0x4B5: ("bc5", True), 0x4B0: ("bc5", False),
+    0x280: ("bc5", False),
     0x180: ("bc4", False),
     0x405: ("rgba8", True), 0x400: ("rgba8", False),
 }
@@ -51,6 +52,20 @@ def read_46xt_footer(blob: bytes, off: int) -> Texture46XT:
     else:
         start, data_end = 0, off
     return Texture46XT(name, w, h, fmt, mips, blob[start: data_end])
+
+
+def read_hbss_xet(raw: bytes) -> Texture46XT:
+    """Parse an SSBH 'HBSS ...  XET' (TEX v1 TANY) headered texture entry."""
+    rel_n1 = struct.unpack_from("<Q", raw, 0x20)[0]
+    name = raw[0x20 + rel_n1:].split(b"\x00", 1)[0].decode("ascii", "replace").strip()
+    w, h, _d, fmt = struct.unpack_from("<4I", raw, 0x30)
+    rel_layers = struct.unpack_from("<Q", raw, 0x48)[0]
+    layers_off = 0x48 + rel_layers
+    rel_mips, mips = struct.unpack_from("<2Q", raw, layers_off)
+    mips_off = layers_off + rel_mips
+    rel_mip0, _mip0_sz = struct.unpack_from("<2Q", raw, mips_off)
+    data_start = mips_off + rel_mip0
+    return Texture46XT(name, w, h, fmt, int(mips), raw[data_start:])
 
 
 def decode(t: Texture46XT) -> Image.Image:

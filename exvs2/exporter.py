@@ -174,15 +174,12 @@ def export_context_to_godot(ctx: Context, out_dir: str, stem: str = "preview") -
                         elif slot == "roughness": rgh_p = p
                 ek = rm.textures.get("emissive", "")
                 esrc = ctx.textures.get(ek, "")
-                if esrc and os.path.exists(esrc):
+                # Native LTAM emissive enable: ParamId.UseEmissiveMap (0x0032) and ParamId.EmissiveScale (0x000a) > 0.0.
+                # (Full-body Trans-Am / Hyper-Mode atlases such as Exia emicolcon1Mtl ship EmissiveScale=0.0 by default.)
+                use_emi = rm.bools.get("0x0032", True) and (rm.floats.get("0x000a", 1.0) > 0.0)
+                if use_emi and esrc and os.path.exists(esrc):
                     earr = np.array(Image.open(esrc).convert("RGB"))
-                    pct_lit = float((earr.max(axis=2) > 20).mean())
-                    lbl_low = rm.label.lower()
-                    # Dedicated eye/monitor emissive materials (e.g. emiMtl, emi_eye) have 100% lit textures;
-                    # for general pbr*/colcon* atlases, only enable sparse (<50% lit) sensor emissives so
-                    # full-body Trans-Am / Hyper-Mode tint maps don't wash out normal stance.
-                    is_dedicated_emi = lbl_low.startswith("emi") and ("colcon" not in lbl_low) and ("pbr" not in lbl_low)
-                    if int(earr.max()) > 8 and (is_dedicated_emi or pct_lit < 0.50):
+                    if int(earr.max()) > 0:
                         emi_p = _prepare_tex(esrc, os.path.join(tex_out, f"{ek}_emi.png"), "emi")
 
             sdoc: Dict = {

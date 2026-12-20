@@ -105,11 +105,22 @@ def unpack_package(raw: bytes) -> Package:
         raise ValueError(f"directory size mismatch {len(directory)}/{dir_un} packed_end={pos}")
     n, data, phys, streams, section = len(raw), bytearray(), bytearray(), 1, "B"
     streams_meta = []
-    while True:
-        while pos < n and raw[pos] == 0:
-            pos += 1
-        if pos >= n:
-            break
+    while pos < n:
+        if raw[pos] == 0:
+            # A raw-deflate stored block can legitimately begin with byte 0x00 (BFINAL=0, BTYPE=00);
+            # only treat leading 0x00 bytes as inter-section padding when inflate at pos fails.
+            try:
+                chunk, pos = _inflate_at(raw, pos)
+                tgt = data if section == "B" else phys
+                streams_meta.append((section, len(tgt), len(chunk)))
+                tgt.extend(chunk)
+                streams += 1
+                continue
+            except zlib.error:
+                while pos < n and raw[pos] == 0:
+                    pos += 1
+                if pos >= n:
+                    break
         try:
             chunk, pos = _inflate_at(raw, pos)
         except zlib.error:
@@ -174,14 +185,39 @@ def parse_directory(pkg: "Package") -> Directory:
         records.append((i, g, off))
     # real files in data order, split into regions by group order
     phys_group = next((k for k, g in enumerate(di.groups) if g.type_id == 0), None) if pkg.physics else None
-    data_files = _files_from_streams(pkg.streams, "B")
-    phys_files = _files_from_streams(pkg.streams, "C")
-    cursor = 0
+    rec_offs_by_group = {k: sorted(off for _, rg, off in records if rg == k) for k in range(n_groups)}
+
+    def _consume_group_files(stream_list, s_idx, g_recs, align):
+        out = []
+        n_expected = len(g_recs)
+        for j in range(n_expected):
+            if s_idx >= len(stream_list):
+                break
+            exp_aligned = (g_recs[j + 1] - g_recs[j]) if (j + 1 < n_expected) else None
+            start_off, cur_len = stream_list[s_idx][0], 0
+            while s_idx < len(stream_list):
+                _soff, sln = stream_list[s_idx]
+                cur_len += sln
+                s_idx += 1
+                if sln != 65536:
+                    break
+                # A file whose exact size is a multiple of 65536 has no shorter closing stream;
+                # stop when aligned length hits the next directory record boundary.
+                if exp_aligned is not None and ((cur_len + align - 1) // align * align) == exp_aligned:
+                    break
+            out.append((start_off, cur_len))
+        return out, s_idx
+
+    data_streams = [(off, ln) for sec, off, ln in pkg.streams if sec == "B"]
+    phys_streams = [(off, ln) for sec, off, ln in pkg.streams if sec == "C"]
+    d_cursor = 0
+    p_cursor = 0
     lookup = {}
     for k, g in enumerate(di.groups):
-        files = phys_files if k == phys_group else data_files[cursor: cursor + g.count]
-        if k != phys_group:
-            cursor += g.count
+        if k == phys_group:
+            files, p_cursor = _consume_group_files(phys_streams, p_cursor, rec_offs_by_group[k], g.align)
+        else:
+            files, d_cursor = _consume_group_files(data_streams, d_cursor, rec_offs_by_group[k], g.align)
         if len(files) != g.count:
             raise ValueError(f"group {k} (type {g.type_id}) expects {g.count} files, found {len(files)}")
         a = 0
@@ -190,8 +226,8 @@ def parse_directory(pkg: "Package") -> Directory:
             a = (a + ln + g.align - 1) // g.align * g.align
         if abs(a - g.size) >= g.align:
             raise ValueError(f"group {k} aligned size {a} != descriptor {g.size}")
-    if cursor != len(data_files):
-        raise ValueError(f"{len(data_files) - cursor} data files not covered by any group")
+    if d_cursor != len(data_streams):
+        raise ValueError(f"{len(data_streams) - d_cursor} data streams not covered by any group")
     for i, g, off in records:
         if (g, off) not in lookup:
             raise ValueError(f"record {i} (group {g}, offset {off}) does not hit a file start")

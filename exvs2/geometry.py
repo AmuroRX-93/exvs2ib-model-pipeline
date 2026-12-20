@@ -202,14 +202,17 @@ class RestoreFilesStage(Stage):
         tex_meta = {}
         for e in by_kind.get("TEX", []):
             raw_t = pkg.data[e.data_offset : e.data_offset + e.size]
-            # 46XT footer is the last 112 bytes of every TEX entry
-            foot_off = len(raw_t) - 112
-            if foot_off < 0 or raw_t[foot_off : foot_off + 4] != b"46XT":
-                # Some textures have trailing padding up to 16-byte boundary
-                foot_off = raw_t.rfind(b"46XT")
-                if foot_off < 0:
-                    raise ValueError(f"TEX entry @{e.data_offset} missing 46XT footer")
-            t = tex_mod.read_46xt_footer(raw_t, foot_off)
+            if len(raw_t) >= 0x58 and raw_t[:4] == b"HBSS" and raw_t[0x10:0x14] == b" XET":
+                t = tex_mod.read_hbss_xet(raw_t)
+            else:
+                # 46XT footer is the last 112 bytes of every TEX entry
+                foot_off = len(raw_t) - 112
+                if foot_off < 0 or raw_t[foot_off : foot_off + 4] != b"46XT":
+                    # Some textures have trailing padding up to 16-byte boundary
+                    foot_off = raw_t.rfind(b"46XT")
+                    if foot_off < 0:
+                        raise ValueError(f"TEX entry @{e.data_offset} missing 46XT footer")
+                t = tex_mod.read_46xt_footer(raw_t, foot_off)
             k_low = t.name.lower()
             if "cubemap" in k_low or t.fmt == 0x4D7:
                 ctx.extra.setdefault("cubemaps", {})[k_low] = {"width": t.width, "height": t.height, "fmt": hex(t.fmt), "bytes": len(t.data)}
