@@ -5,6 +5,7 @@ exvs2_work/
 *.fhm2d
 *.7z
 *.png
+!docs/*.png
 *.bin
 *.exe
 .DS_Store

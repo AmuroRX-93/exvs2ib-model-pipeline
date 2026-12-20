@@ -6,6 +6,16 @@ Every assembly, visibility, material, and animation rule is backed directly by n
 
 ---
 
+## Showcase
+
+![EXVS2IB MSCE Native Assembly Showcase](docs/showcase_ms.png)
+*Native `MSCE[2]` bytecode assembly & `ATH_S_*` switch-bone visibility (Ground Gundam, Earthree Gundam, Gundam AGE-FX, Gundam 00 Sky — rendered in Godot).*
+
+![EXVS2IB Native MS-MA Transformation Showcase](docs/showcase_transforms.png)
+*Native `MINA v1.2` DCT-IV multi-frame MS ↔ MA transformations (ZZ G-Fortress, Ex-S G-Cruiser, Aegis, Gaia, Harute, Delta Plus — rendered in Godot).*
+
+---
+
 ## Features
 
 | Stage | Module | Description |
