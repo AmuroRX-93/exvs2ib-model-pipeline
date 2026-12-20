@@ -273,18 +273,28 @@ def parse_clip(chunk: bytes, full: bool = True) -> Clip:
                 tr.frames = [struct.unpack_from("<4f", data, 4)]
             elif flags == 0x3003:
                 tr.frames = [struct.unpack_from("<3f", data, 4)]
-            elif flags in (0x4408, 0x3408, 0x4409, 0x3409):
+            elif flags in (0x4408, 0x3408, 0x4409, 0x3409, 0x4300, 0x3300, 0x4308, 0x4309, 0x3308, 0x3309):
                 n = 4 if (flags >> 12) == 4 else 3
-                val_off = 16 if (flags & 0xF) == 8 else 24
-                if val_off + n * 4 <= len(data):
-                    tr.frames = [struct.unpack_from(f"<{n}f", data, val_off)]
-            elif flags in (0x4300, 0x3300, 0x4308, 0x4309, 0x3308, 0x3309):
-                n = 4 if (flags >> 12) == 4 else 3
+                mode = (flags >> 8) & 0xF
+                codec = flags & 0xF
                 key_cnt = struct.unpack_from("<I", data, 4)[0]
-                hdr_pad = 0 if (flags & 0xF) == 0 else (4 if (flags & 0xF) == 8 else 8)
-                val_off = ((12 + key_cnt + 3) & ~3) + hdr_pad
+                payload_off = ((12 + key_cnt + 3) & ~3) if mode == 3 else 12
+                if codec == 0:
+                    val_off = payload_off
+                elif codec == 8:
+                    val_off = (payload_off + 7) & ~3
+                else:  # codec == 9: exact vsac29.exe ep_off from num_segs
+                    num_segs = struct.unpack_from("<H", data, payload_off + 4)[0] if payload_off + 6 <= len(data) else 1
+                    if num_segs < 1:
+                        num_segs = 1
+                    val_off = (payload_off + 6 + max(0, num_segs - 1) * 2 + 3) & ~3
                 if val_off + n * 4 <= len(data):
-                    tr.frames = [struct.unpack_from(f"<{n}f", data, val_off)]
+                    v = struct.unpack_from(f"<{n}f", data, val_off)
+                    if n == 4:
+                        nrm = math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2] + v[3] * v[3])
+                        if nrm > 1e-6:
+                            v = (v[0] / nrm, v[1] / nrm, v[2] / nrm, v[3] / nrm)
+                    tr.frames = [v]
             tracks[tname] = tr
         clip.nodes[bone] = tracks
     return clip

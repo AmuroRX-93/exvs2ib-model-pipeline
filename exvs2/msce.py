@@ -519,7 +519,8 @@ def evaluate_depiction(
         return set(m.values())
 
     # 2. If entry_pc did not mount standard hands (e.g. Zaku Amazing, where hands are attached in state 0x34),
-    #    run the first state (2, 0x34) handler that keeps default body_idx == 0 AND mounts TE_L/TE_R.
+    #    run the first state (2, 0x34) handler that keeps default body_idx == 0 AND actually adds a missing hand
+    #    (never trigger on units like Kimaris Trooper whose other hand is built into body_normal!).
     mounted_now = _mounted_bones(all_events)
     if 8 not in mounted_now or 12 not in mounted_now:
         regs = _parse_registrations(code, scripts)
@@ -534,9 +535,35 @@ def evaluate_depiction(
             if switches_body:
                 continue
             sp_bones = _mounted_bones(all_events + ev34)
-            if (8 in sp_bones or 12 in sp_bones) and len(sp_bones) >= len(mounted_now):
+            added_hands = ({8, 12} & sp_bones) - ({8, 12} & mounted_now)
+            if added_hands and len(sp_bones) >= len(mounted_now):
                 all_events.extend(ev34)
+                mounted_now = sp_bones
                 state.ran_scripts.append(f"state_0x34@{hex(sp_pc)}({len(ev34)}ev)")
+                break
+
+    # 3. Assist / summon units (e.g. 713gndmsm_004dmtrpn_001 Dom Tropen) have SHLL weapons that are NOT mounted
+    #    in entry_pc because they equip directly in their first assist action script. If still 0 attachments
+    #    despite having sub-models in SHLL, execute the first script that natively attaches a sub-model on body 0.
+    if not mounted_now and len(shll) > 1:
+        for si, sp_pc in enumerate(scripts):
+            if sp_pc <= 0 or sp_pc == scripts[0]:
+                continue
+            try:
+                ev_act = _exec_msc(code, sp_pc, dict(gvars), strict=True)
+            except Exception:
+                continue
+            switches_body = any(
+                sc == 0x4B and len(a) >= 2 and a[0] == 0 and a[1] in shll and shll[a[1]][1] != state.body_model_idx
+                for sc, a in ev_act
+            )
+            if switches_body:
+                continue
+            act_bones = _mounted_bones(all_events + ev_act)
+            if act_bones:
+                all_events.extend(ev_act)
+                mounted_now = act_bones
+                state.ran_scripts.append(f"assist_act[{si}]@{hex(sp_pc)}({len(ev_act)}ev)")
                 break
 
     # Replay syscall 0x4B and 0x47 events into deterministic DepictionState
