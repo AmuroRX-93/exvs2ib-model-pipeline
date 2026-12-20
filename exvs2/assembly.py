@@ -307,20 +307,33 @@ class AssemblyStage(Stage):
             except LookupError:
                 pass
 
-        # Pick upright body pose clip; NEVER fall back to knockdown/000common recovery clips
+        # Pick upright body pose clip; prefer exact standard kamae across body_clips & donor_body_clips
+        # before falling back to special-weapon poses (e.g. Zaku I TB biggunkamae_sht_air_fr vs kamae_sht_gnd_fr).
         action = "bind_pose"
         bname = "bind_pose"
         body_clip = anim_mod.Clip(name="bind_pose", frame_count=1.0, nodes={})
-        for pool in (body_clips, donor_body_clips):
-            if not pool:
-                continue
-            try:
-                action = resolve_action(list(pool.keys()), preset)
-                bchunk, bname = pool[action]
-                body_clip = anim_mod.parse_clip(bchunk, full=False)
+        found_exact = False
+        for want in POSE_PRESETS.get(preset, ()):
+            for pool in (body_clips, donor_body_clips):
+                if want in pool:
+                    action = want
+                    bchunk, bname = pool[action]
+                    body_clip = anim_mod.parse_clip(bchunk, full=False)
+                    found_exact = True
+                    break
+            if found_exact:
                 break
-            except LookupError:
-                pass
+        if not found_exact:
+            for pool in (body_clips, donor_body_clips):
+                if not pool:
+                    continue
+                try:
+                    action = resolve_action(list(pool.keys()), preset)
+                    bchunk, bname = pool[action]
+                    body_clip = anim_mod.parse_clip(bchunk, full=False)
+                    break
+                except LookupError:
+                    pass
 
         # 2. Evaluate native MSCE[2] (CDepictionScript) + SHLL + JNTT
         order = ctx.extra.get("model_order", list(ctx.meshes.keys()))
